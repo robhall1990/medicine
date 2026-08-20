@@ -88,50 +88,158 @@
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   }
 
+  // ---------- interval (PRN) dosing ----------
+  function getLastDose(medId) {
+    let last = null;
+    logs.forEach(l => {
+      if (l.medId === medId && (!last || new Date(l.takenAt) > new Date(last.takenAt))) last = l;
+    });
+    return last;
+  }
+
+  function getIntervalState(med) {
+    const last = getLastDose(med.id);
+    if (!last) return { status: "ready", last: null, nextDue: null };
+    const nextDue = new Date(last.takenAt).getTime() + med.intervalHours * 3600000;
+    return { status: Date.now() >= nextDue ? "ready" : "waiting", last, nextDue };
+  }
+
+  function formatCountdown(ms) {
+    if (ms <= 0) return "Ready now";
+    const totalMin = Math.ceil(ms / 60000);
+    const h = Math.floor(totalMin / 60);
+    const m = totalMin % 60;
+    return h > 0 ? `${h}h ${m}m` : `${m}m`;
+  }
+
   function renderToday() {
     const dateStr = todayStr();
     $("#today-date").textContent = new Date().toLocaleDateString(undefined, {
       weekday: "long", month: "long", day: "numeric"
     });
 
-    const doses = [];
+    const entries = [];
     medicines.forEach(med => {
-      (med.times || []).forEach(time => {
-        doses.push({ med, time });
-      });
+      if (med.scheduleType === "interval") {
+        const state = getIntervalState(med);
+        entries.push({ type: "interval", med, state, sortKey: state.last ? state.nextDue : 0 });
+      } else {
+        (med.times || []).forEach(time => {
+          const [h, m] = time.split(":").map(Number);
+          const scheduled = new Date();
+          scheduled.setHours(h, m, 0, 0);
+          entries.push({ type: "fixed", med, time, sortKey: scheduled.getTime() });
+        });
+      }
     });
-    doses.sort((a, b) => a.time.localeCompare(b.time));
+    entries.sort((a, b) => a.sortKey - b.sortKey);
 
     const list = $("#today-list");
     list.innerHTML = "";
-    $("#today-empty").hidden = doses.length > 0;
+    $("#today-empty").hidden = entries.length > 0;
 
-    doses.forEach(({ med, time }) => {
-      const status = getDoseStatus(med.id, time, dateStr);
-      const log = logs.find(l => l.medId === med.id && l.date === dateStr && l.time === time);
-
-      const card = document.createElement("div");
-      card.className = `dose-card ${status}`;
-
-      const info = document.createElement("div");
-      info.className = "dose-info";
-      info.innerHTML = `
-        <div class="dose-time">${formatTime12(time)}</div>
-        <div class="dose-name">${escapeHtml(med.name)}</div>
-        ${med.dosage ? `<div class="dose-dosage">${escapeHtml(med.dosage)}</div>` : ""}
-        <div class="dose-status">${statusLabel(status, log)}</div>
-      `;
-
-      const btn = document.createElement("button");
-      btn.className = "take-btn";
-      btn.setAttribute("aria-label", status === "taken" ? "Mark as not taken" : "Mark as taken");
-      btn.textContent = status === "taken" ? "✓" : "○";
-      btn.addEventListener("click", () => toggleDose(med, time, dateStr));
-
-      card.appendChild(info);
-      card.appendChild(btn);
-      list.appendChild(card);
+    entries.forEach(entry => {
+      list.appendChild(
+        entry.type === "fixed"
+          ? renderFixedDoseCard(entry.med, entry.time, dateStr)
+          : renderIntervalDoseCard(entry.med, entry.state, dateStr)
+      );
     });
+  }
+
+  function renderFixedDoseCard(med, time, dateStr) {
+    const status = getDoseStatus(med.id, time, dateStr);
+    const log = logs.find(l => l.medId === med.id && l.date === dateStr && l.time === time);
+
+    const card = document.createElement("div");
+    card.className = `dose-card ${status}`;
+
+    const info = document.createElement("div");
+    info.className = "dose-info";
+    info.innerHTML = `
+      <div class="dose-time">${formatTime12(time)}</div>
+      <div class="dose-name">${escapeHtml(med.name)}</div>
+      ${med.dosage ? `<div class="dose-dosage">${escapeHtml(med.dosage)}</div>` : ""}
+      <div class="dose-status">${statusLabel(status, log)}</div>
+    `;
+
+    const btn = document.createElement("button");
+    btn.className = "take-btn";
+    btn.setAttribute("aria-label", status === "taken" ? "Mark as not taken" : "Mark as taken");
+    btn.textContent = status === "taken" ? "✓" : "○";
+    btn.addEventListener("click", () => toggleDose(med, time, dateStr));
+
+    card.appendChild(info);
+    card.appendChild(btn);
+    return card;
+  }
+
+  function renderIntervalDoseCard(med, state, dateStr) {
+    const card = document.createElement("div");
+    card.className = `dose-card ${state.status}`;
+
+    const info = document.createElement("div");
+    info.className = "dose-info";
+
+    const headline = state.status === "ready"
+      ? (state.last ? "Ready to take" : "Not yet taken")
+      : `Next dose in ${formatCountdown(state.nextDue - Date.now())}`;
+
+    const statusLine = state.last
+      ? `Last taken at ${formatTime12(toHHMM(state.last.takenAt))}`
+      : "No doses logged yet";
+
+    info.innerHTML = `
+      <div class="dose-time">${headline}</div>
+      <div class="dose-name">${escapeHtml(med.name)}</div>
+      ${med.dosage ? `<div class="dose-dosage">${escapeHtml(med.dosage)}</div>` : ""}
+      <div class="dose-status">${statusLine}</div>
+    `;
+
+    const actions = document.createElement("div");
+    actions.className = "dose-actions";
+
+    const btn = document.createElement("button");
+    btn.className = "take-btn";
+    btn.setAttribute("aria-label", `Log ${med.name} taken now`);
+    btn.textContent = "○";
+    btn.addEventListener("click", () => logIntervalDose(med, state));
+    actions.appendChild(btn);
+
+    if (state.last && state.last.date === dateStr) {
+      const undo = document.createElement("button");
+      undo.className = "undo-dose-btn";
+      undo.type = "button";
+      undo.textContent = "Undo";
+      undo.setAttribute("aria-label", `Undo last dose of ${med.name}`);
+      undo.addEventListener("click", () => undoLastIntervalDose(med, state.last));
+      actions.appendChild(undo);
+    }
+
+    card.appendChild(info);
+    card.appendChild(actions);
+    return card;
+  }
+
+  function logIntervalDose(med, state) {
+    if (state.status === "waiting") {
+      const nextTime = formatTime12(toHHMM(new Date(state.nextDue).toISOString()));
+      if (!confirm(`It's early — the next dose of ${med.name} isn't due until ${nextTime}. Log it anyway?`)) return;
+    }
+    const now = new Date();
+    logs.push({ id: uid(), medId: med.id, date: todayStr(now), time: toHHMM(now.toISOString()), takenAt: now.toISOString() });
+    saveLogs(logs);
+    showToast(`${med.name} marked as taken`);
+    renderToday();
+  }
+
+  function undoLastIntervalDose(med, last) {
+    const idx = logs.findIndex(l => l.id === last.id);
+    if (idx < 0) return;
+    logs.splice(idx, 1);
+    saveLogs(logs);
+    showToast(`Undid ${med.name}`);
+    renderToday();
   }
 
   function toggleDose(med, time, dateStr) {
@@ -164,7 +272,9 @@
         </div>
         ${med.notes ? `<div class="dosage">${escapeHtml(med.notes)}</div>` : ""}
         <div class="times">
-          ${(med.times || []).map(t => `<span class="time-chip">${formatTime12(t)}</span>`).join("")}
+          ${med.scheduleType === "interval"
+            ? `<span class="time-chip">Every ${med.intervalHours}h</span>`
+            : (med.times || []).map(t => `<span class="time-chip">${formatTime12(t)}</span>`).join("")}
         </div>
       `;
       card.querySelector(".edit-btn").addEventListener("click", () => openMedicineModal(med));
@@ -175,6 +285,19 @@
   // ---------- modal ----------
   const modal = $("#medicine-modal");
   const form = $("#medicine-form");
+  const scheduleTypeBtns = $$(".schedule-type-btn");
+  let currentScheduleType = "interval";
+
+  function setScheduleType(type) {
+    currentScheduleType = type;
+    scheduleTypeBtns.forEach(b => b.classList.toggle("active", b.dataset.type === type));
+    $("#interval-fields").hidden = type !== "interval";
+    $("#fixed-fields").hidden = type !== "fixed";
+  }
+
+  scheduleTypeBtns.forEach(btn => {
+    btn.addEventListener("click", () => setScheduleType(btn.dataset.type));
+  });
 
   function openMedicineModal(med) {
     editingMedId = med ? med.id : null;
@@ -183,6 +306,9 @@
     $("#med-dosage").value = med ? med.dosage || "" : "";
     $("#med-notes").value = med ? med.notes || "" : "";
     $("#delete-med-btn").hidden = !med;
+
+    setScheduleType(med ? (med.scheduleType || "fixed") : "interval");
+    $("#med-interval-hours").value = med && med.intervalHours ? med.intervalHours : "";
 
     const timesContainer = $("#med-times");
     timesContainer.innerHTML = "";
@@ -202,7 +328,7 @@
     const row = document.createElement("div");
     row.className = "med-time-row";
     row.innerHTML = `
-      <input type="time" value="${value}" required>
+      <input type="time" value="${value}">
       <button type="button" class="remove-time-btn" aria-label="Remove time">×</button>
     `;
     row.querySelector(".remove-time-btn").addEventListener("click", () => row.remove());
@@ -228,21 +354,30 @@
     const name = $("#med-name").value.trim();
     const dosage = $("#med-dosage").value.trim();
     const notes = $("#med-notes").value.trim();
-    const times = $$("#med-times input[type=time]")
-      .map(i => i.value)
-      .filter(Boolean)
-      .sort();
 
-    if (!name || times.length === 0) {
-      alert("Please enter a name and at least one scheduled time.");
-      return;
+    let times = [];
+    let intervalHours = null;
+
+    if (currentScheduleType === "fixed") {
+      times = $$("#med-times input[type=time]").map(i => i.value).filter(Boolean).sort();
+      if (!name || times.length === 0) {
+        alert("Please enter a name and at least one scheduled time.");
+        return;
+      }
+    } else {
+      intervalHours = parseFloat($("#med-interval-hours").value);
+      if (!name || !intervalHours || intervalHours <= 0) {
+        alert("Please enter a name and the number of hours between doses.");
+        return;
+      }
     }
 
+    const fields = { name, dosage, notes, scheduleType: currentScheduleType, times, intervalHours };
     if (editingMedId) {
       const med = medicines.find(m => m.id === editingMedId);
-      Object.assign(med, { name, dosage, notes, times });
+      Object.assign(med, fields);
     } else {
-      medicines.push({ id: uid(), name, dosage, notes, times });
+      medicines.push({ id: uid(), ...fields });
     }
     saveMedicines(medicines);
     closeMedicineModal();
@@ -317,6 +452,18 @@
     if (!("Notification" in window) || Notification.permission !== "granted") return;
     const dateStr = todayStr();
     medicines.forEach(med => {
+      if (med.scheduleType === "interval") {
+        const state = getIntervalState(med);
+        if (state.status !== "ready" || !state.last) return;
+        const key = `interval-${med.id}-${state.last.id}`;
+        if (notifiedThisSession.has(key)) return;
+        notifiedThisSession.add(key);
+        new Notification("Next dose ready", {
+          body: `${med.name}${med.dosage ? " — " + med.dosage : ""} can be taken now`,
+          tag: key
+        });
+        return;
+      }
       (med.times || []).forEach(time => {
         const status = getDoseStatus(med.id, time, dateStr);
         const key = `${dateStr}-${med.id}-${time}`;
@@ -341,7 +488,7 @@
 
   renderToday();
   maybeRequestNotificationPermission();
-  setInterval(refreshAll, 60 * 1000);
+  setInterval(refreshAll, 30 * 1000);
 
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").catch(() => {});

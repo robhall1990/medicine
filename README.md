@@ -17,25 +17,33 @@ home screen and works fully offline. All data stays on the phone
 
 ## Using it
 
-- **Today** tab: shows every scheduled dose for today, soonest first, with a
-  status — Upcoming, Due now, Overdue, or Taken (with the time it was
-  logged). Tap the circle to mark a dose taken; tap again to undo a mistake.
-- **Medicines** tab: add each painkiller once, with its dosage and the
-  times of day it's scheduled (e.g. 8:00 AM, 2:00 PM, 8:00 PM). Tap
-  **Edit** to change times or dosage, or delete a medicine (history is kept).
-- **History** tab: a log of every dose actually taken, grouped by day, so
-  you can look back and confirm nothing was missed or doubled up.
-
-A dose turns amber ("Due now") 15 minutes before its scheduled time, and
-red ("Overdue") 30 minutes after, so it's easy to see at a glance what
-needs attention.
+- **Medicines** tab: add each painkiller once, with its dosage and a
+  dosing schedule — either **"Every X hours"** (most painkillers, since
+  they're usually prescribed "every 4-6 hours as needed") or **"Fixed
+  times"** for anything on a strict clock schedule. Tap **Edit** to change
+  it, or delete a medicine (history is kept).
+- **Today** tab, for "every X hours" medicines: tap the circle to log that
+  she just took it — that starts the countdown. The card then shows "Next
+  dose in Xh Ym" until the interval has passed, then flips to amber
+  "Ready to take". Tapping early (before the countdown ends) asks for
+  confirmation first, so it's hard to double-dose by accident. A small
+  "Undo" link appears under the card if the last dose was logged today, in
+  case of a mis-tap.
+- **Today** tab, for "fixed times" medicines: shows every scheduled dose
+  for today, soonest first, with a status — Upcoming, Due now, Overdue, or
+  Taken. A dose turns amber ("Due now") 15 minutes before its scheduled
+  time, and red ("Overdue") 30 minutes after.
+- **History** tab: a log of every dose actually taken (both types),
+  grouped by day, so you can look back and confirm nothing was missed or
+  doubled up.
 
 ## Reminders
 
 If notifications are allowed when the app first opens, it will pop a
-local notification when a dose becomes due — but only while the app is
-open in the background on the phone (browsers don't allow silent web apps
-to wake themselves up in the background). For surgery recovery, the
+local notification when a dose becomes due (fixed-time medicines) or when
+the countdown reaches zero (interval medicines) — but only while the app
+is open in the background on the phone (browsers don't allow silent web
+apps to wake themselves up in the background). For surgery recovery, the
 simplest reliable reminder is still a phone alarm at each dose time; the
 app is there to log and double-check what's actually been taken.
 

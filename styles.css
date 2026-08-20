@@ -108,6 +108,8 @@ main {
 .dose-card.due { border-left-color: var(--amber); }
 .dose-card.overdue { border-left-color: var(--red); }
 .dose-card.taken { border-left-color: var(--green); opacity: 0.65; }
+.dose-card.ready { border-left-color: var(--amber); }
+.dose-card.waiting { border-left-color: var(--border); }
 
 .dose-info { flex: 1; min-width: 0; }
 
@@ -120,6 +122,7 @@ main {
 
 .dose-card.overdue .dose-time { color: var(--red); }
 .dose-card.due .dose-time { color: var(--amber); }
+.dose-card.ready .dose-time { color: var(--amber); }
 
 .dose-name {
   font-size: 1.05rem;
@@ -157,6 +160,29 @@ main {
 .dose-card.overdue .take-btn {
   background: #f5e3e3;
   color: var(--red);
+}
+
+.dose-card.ready .take-btn {
+  background: #fbe8cf;
+  color: var(--amber);
+}
+
+.dose-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.undo-dose-btn {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 0.72rem;
+  text-decoration: underline;
+  padding: 2px 4px;
+  white-space: nowrap;
 }
 
 /* Medicine list */
@@ -311,12 +337,36 @@ main {
   margin: 14px 0 6px;
 }
 
-#medicine-form input[type="text"] {
+#medicine-form input[type="text"],
+#medicine-form input[type="number"] {
   width: 100%;
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
   font-size: 1rem;
+}
+
+.schedule-type-toggle {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.schedule-type-btn {
+  flex: 1;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.schedule-type-btn.active {
+  background: var(--green);
+  border-color: var(--green);
+  color: white;
 }
 
 .med-times {
@@ -380,4 +430,6 @@ main {
   .edit-btn { background: var(--card); color: #a8d6c1; border-color: var(--border); }
   .medicine-card, .dose-card, .history-entry { box-shadow: none; }
   .dose-card.overdue .take-btn { background: #3a2323; }
+  .dose-card.ready .take-btn { background: #3a2e18; }
+  .schedule-type-btn { background: var(--card); }
 }
