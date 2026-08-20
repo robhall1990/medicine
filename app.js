@@ -45,6 +45,7 @@
   let medicines = loadMedicines();
   let logs = loadLogs();
   let editingMedId = null;
+  let pulseKey = null; // one-shot: which take-btn should play the "just logged" pop
 
   // ---------- tabs ----------
   $$(".tab-btn").forEach(btn => {
@@ -53,10 +54,15 @@
       $$(".tab-panel").forEach(p => p.classList.remove("active"));
       btn.classList.add("active");
       $(`#tab-${btn.dataset.tab}`).classList.add("active");
-      if (btn.dataset.tab === "medicines") renderMedicines();
-      if (btn.dataset.tab === "history") renderHistory();
+      if (btn.dataset.tab === "medicines") renderMedicines(true);
+      if (btn.dataset.tab === "history") renderHistory(true);
     });
   });
+
+  function playEntrance(el, index) {
+    el.classList.add("card-in");
+    el.style.animationDelay = `${Math.min(index, 8) * 40}ms`;
+  }
 
   // ---------- today rendering ----------
   function getDoseStatus(medId, time, dateStr) {
@@ -112,7 +118,7 @@
     return h > 0 ? `${h}h ${m}m` : `${m}m`;
   }
 
-  function renderToday() {
+  function renderToday(animate = false) {
     const dateStr = todayStr();
     $("#today-date").textContent = new Date().toLocaleDateString(undefined, {
       weekday: "long", month: "long", day: "numeric"
@@ -138,12 +144,12 @@
     list.innerHTML = "";
     $("#today-empty").hidden = entries.length > 0;
 
-    entries.forEach(entry => {
-      list.appendChild(
-        entry.type === "fixed"
-          ? renderFixedDoseCard(entry.med, entry.time, dateStr)
-          : renderIntervalDoseCard(entry.med, entry.state, dateStr)
-      );
+    entries.forEach((entry, i) => {
+      const card = entry.type === "fixed"
+        ? renderFixedDoseCard(entry.med, entry.time, dateStr)
+        : renderIntervalDoseCard(entry.med, entry.state, dateStr);
+      if (animate) playEntrance(card, i);
+      list.appendChild(card);
     });
   }
 
@@ -168,6 +174,11 @@
     btn.setAttribute("aria-label", status === "taken" ? "Mark as not taken" : "Mark as taken");
     btn.textContent = status === "taken" ? "✓" : "○";
     btn.addEventListener("click", () => toggleDose(med, time, dateStr));
+
+    if (pulseKey === `fixed-${med.id}-${time}`) {
+      btn.classList.add("pulse");
+      pulseKey = null;
+    }
 
     card.appendChild(info);
     card.appendChild(btn);
@@ -204,7 +215,33 @@
     btn.setAttribute("aria-label", `Log ${med.name} taken now`);
     btn.textContent = "○";
     btn.addEventListener("click", () => logIntervalDose(med, state));
-    actions.appendChild(btn);
+
+    if (pulseKey === `interval-${med.id}`) {
+      btn.classList.add("pulse");
+      pulseKey = null;
+    }
+
+    if (state.last) {
+      const total = med.intervalHours * 3600000;
+      const elapsed = Date.now() - new Date(state.last.takenAt).getTime();
+      const fraction = state.status === "ready" ? 1 : Math.max(0, Math.min(1, elapsed / total));
+      const circumference = 2 * Math.PI * 22;
+      const offset = circumference * (1 - fraction);
+
+      const ringWrap = document.createElement("div");
+      ringWrap.className = "ring-btn-wrap";
+      ringWrap.innerHTML = `
+        <svg class="progress-ring" width="56" height="56" viewBox="0 0 56 56">
+          <circle class="ring-track" cx="28" cy="28" r="22"></circle>
+          <circle class="ring-progress" cx="28" cy="28" r="22"
+            style="stroke-dasharray:${circumference};stroke-dashoffset:${offset};"></circle>
+        </svg>
+      `;
+      ringWrap.appendChild(btn);
+      actions.appendChild(ringWrap);
+    } else {
+      actions.appendChild(btn);
+    }
 
     if (state.last && state.last.date === dateStr) {
       const undo = document.createElement("button");
@@ -229,6 +266,7 @@
     const now = new Date();
     logs.push({ id: uid(), medId: med.id, date: todayStr(now), time: toHHMM(now.toISOString()), takenAt: now.toISOString() });
     saveLogs(logs);
+    pulseKey = `interval-${med.id}`;
     showToast(`${med.name} marked as taken`);
     renderToday();
   }
@@ -249,6 +287,7 @@
       showToast(`Undid ${med.name} at ${formatTime12(time)}`);
     } else {
       logs.push({ id: uid(), medId: med.id, date: dateStr, time, takenAt: new Date().toISOString() });
+      pulseKey = `fixed-${med.id}-${time}`;
       showToast(`${med.name} marked as taken`);
     }
     saveLogs(logs);
@@ -256,12 +295,13 @@
   }
 
   // ---------- medicines tab ----------
-  function renderMedicines() {
+  function renderMedicines(animate = false) {
     const list = $("#medicine-list");
     list.innerHTML = "";
-    medicines.forEach(med => {
+    medicines.forEach((med, i) => {
       const card = document.createElement("div");
       card.className = "medicine-card";
+      if (animate) playEntrance(card, i);
       card.innerHTML = `
         <div class="medicine-card-header">
           <div>
@@ -345,8 +385,8 @@
     medicines = medicines.filter(m => m.id !== editingMedId);
     saveMedicines(medicines);
     closeMedicineModal();
-    renderMedicines();
-    renderToday();
+    renderMedicines(true);
+    renderToday(true);
   });
 
   form.addEventListener("submit", (e) => {
@@ -381,12 +421,12 @@
     }
     saveMedicines(medicines);
     closeMedicineModal();
-    renderMedicines();
-    renderToday();
+    renderMedicines(true);
+    renderToday(true);
   });
 
   // ---------- history tab ----------
-  function renderHistory() {
+  function renderHistory(animate = false) {
     const container = $("#history-list");
     container.innerHTML = "";
     if (logs.length === 0) {
@@ -401,6 +441,7 @@
       byDate[l.date].push(l);
     });
 
+    let entryIndex = 0;
     Object.keys(byDate).sort().reverse().forEach(date => {
       const dayEntries = byDate[date].slice().sort((a, b) => a.time.localeCompare(b.time));
       const dayDiv = document.createElement("div");
@@ -413,6 +454,7 @@
         const med = medicines.find(m => m.id === l.medId);
         const entry = document.createElement("div");
         entry.className = "history-entry";
+        if (animate) playEntrance(entry, entryIndex++);
         entry.innerHTML = `
           <span>${escapeHtml(med ? med.name : "Deleted medicine")}${med && med.dosage ? ` — ${escapeHtml(med.dosage)}` : ""}</span>
           <span class="h-time">${formatTime12(toHHMM(l.takenAt))}</span>
@@ -486,7 +528,7 @@
     checkDueNotifications();
   }
 
-  renderToday();
+  renderToday(true);
   maybeRequestNotificationPermission();
   setInterval(refreshAll, 30 * 1000);
 
