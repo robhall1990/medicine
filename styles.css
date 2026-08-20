@@ -138,10 +138,20 @@ main {
 .dose-info { flex: 1; min-width: 0; }
 
 .dose-time {
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+}
+
+.dose-time-sub {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
   color: var(--muted);
   letter-spacing: 0.02em;
+  margin-top: 1px;
 }
 
 .dose-card.overdue .dose-time { color: var(--red); }

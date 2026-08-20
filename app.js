@@ -194,7 +194,8 @@
 
     const headline = state.status === "ready"
       ? (state.last ? "Ready to take" : "Not yet taken")
-      : `Next dose in ${formatCountdown(state.nextDue - Date.now())}`;
+      : `Next dose in ${formatCountdown(state.nextDue - Date.now())}
+         <span class="dose-time-sub">at ${formatTime12(toHHMM(new Date(state.nextDue).toISOString()))}</span>`;
 
     const statusLine = state.last
       ? `Last taken at ${formatTime12(toHHMM(state.last.takenAt))}`
