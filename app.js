@@ -1,0 +1,349 @@
+(() => {
+  "use strict";
+
+  const STORAGE_MEDS = "medtracker.medicines";
+  const STORAGE_LOGS = "medtracker.logs";
+  const DUE_WINDOW_MIN = 15;   // dose counts as "due" this many minutes before scheduled time
+  const OVERDUE_AFTER_MIN = 30; // dose counts as "overdue" this many minutes after scheduled time
+
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+  // ---------- storage ----------
+  function loadMedicines() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_MEDS)) || []; }
+    catch { return []; }
+  }
+  function saveMedicines(meds) {
+    localStorage.setItem(STORAGE_MEDS, JSON.stringify(meds));
+  }
+  function loadLogs() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_LOGS)) || []; }
+    catch { return []; }
+  }
+  function saveLogs(logs) {
+    localStorage.setItem(STORAGE_LOGS, JSON.stringify(logs));
+  }
+
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+
+  function todayStr(d = new Date()) {
+    const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, "0"), day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function formatTime12(hhmm) {
+    const [h, m] = hhmm.split(":").map(Number);
+    const period = h >= 12 ? "PM" : "AM";
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return `${h12}:${String(m).padStart(2, "0")} ${period}`;
+  }
+
+  // ---------- state ----------
+  let medicines = loadMedicines();
+  let logs = loadLogs();
+  let editingMedId = null;
+
+  // ---------- tabs ----------
+  $$(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      $$(".tab-btn").forEach(b => b.classList.remove("active"));
+      $$(".tab-panel").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      $(`#tab-${btn.dataset.tab}`).classList.add("active");
+      if (btn.dataset.tab === "medicines") renderMedicines();
+      if (btn.dataset.tab === "history") renderHistory();
+    });
+  });
+
+  // ---------- today rendering ----------
+  function getDoseStatus(medId, time, dateStr) {
+    const taken = logs.some(l => l.medId === medId && l.date === dateStr && l.time === time);
+    if (taken) return "taken";
+
+    const now = new Date();
+    const [h, m] = time.split(":").map(Number);
+    const scheduled = new Date(now);
+    scheduled.setHours(h, m, 0, 0);
+    const diffMin = (now - scheduled) / 60000;
+
+    if (diffMin > OVERDUE_AFTER_MIN) return "overdue";
+    if (diffMin > -DUE_WINDOW_MIN) return "due";
+    return "upcoming";
+  }
+
+  function statusLabel(status, taken) {
+    if (status === "taken") {
+      return taken ? `Taken at ${formatTime12(toHHMM(taken.takenAt))}` : "Taken";
+    }
+    if (status === "overdue") return "Overdue";
+    if (status === "due") return "Due now";
+    return "Upcoming";
+  }
+
+  function toHHMM(isoString) {
+    const d = new Date(isoString);
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  }
+
+  function renderToday() {
+    const dateStr = todayStr();
+    $("#today-date").textContent = new Date().toLocaleDateString(undefined, {
+      weekday: "long", month: "long", day: "numeric"
+    });
+
+    const doses = [];
+    medicines.forEach(med => {
+      (med.times || []).forEach(time => {
+        doses.push({ med, time });
+      });
+    });
+    doses.sort((a, b) => a.time.localeCompare(b.time));
+
+    const list = $("#today-list");
+    list.innerHTML = "";
+    $("#today-empty").hidden = doses.length > 0;
+
+    doses.forEach(({ med, time }) => {
+      const status = getDoseStatus(med.id, time, dateStr);
+      const log = logs.find(l => l.medId === med.id && l.date === dateStr && l.time === time);
+
+      const card = document.createElement("div");
+      card.className = `dose-card ${status}`;
+
+      const info = document.createElement("div");
+      info.className = "dose-info";
+      info.innerHTML = `
+        <div class="dose-time">${formatTime12(time)}</div>
+        <div class="dose-name">${escapeHtml(med.name)}</div>
+        ${med.dosage ? `<div class="dose-dosage">${escapeHtml(med.dosage)}</div>` : ""}
+        <div class="dose-status">${statusLabel(status, log)}</div>
+      `;
+
+      const btn = document.createElement("button");
+      btn.className = "take-btn";
+      btn.setAttribute("aria-label", status === "taken" ? "Mark as not taken" : "Mark as taken");
+      btn.textContent = status === "taken" ? "✓" : "○";
+      btn.addEventListener("click", () => toggleDose(med, time, dateStr));
+
+      card.appendChild(info);
+      card.appendChild(btn);
+      list.appendChild(card);
+    });
+  }
+
+  function toggleDose(med, time, dateStr) {
+    const idx = logs.findIndex(l => l.medId === med.id && l.date === dateStr && l.time === time);
+    if (idx >= 0) {
+      logs.splice(idx, 1);
+      showToast(`Undid ${med.name} at ${formatTime12(time)}`);
+    } else {
+      logs.push({ id: uid(), medId: med.id, date: dateStr, time, takenAt: new Date().toISOString() });
+      showToast(`${med.name} marked as taken`);
+    }
+    saveLogs(logs);
+    renderToday();
+  }
+
+  // ---------- medicines tab ----------
+  function renderMedicines() {
+    const list = $("#medicine-list");
+    list.innerHTML = "";
+    medicines.forEach(med => {
+      const card = document.createElement("div");
+      card.className = "medicine-card";
+      card.innerHTML = `
+        <div class="medicine-card-header">
+          <div>
+            <h3>${escapeHtml(med.name)}</h3>
+            ${med.dosage ? `<div class="dosage">${escapeHtml(med.dosage)}</div>` : ""}
+          </div>
+          <button class="edit-btn">Edit</button>
+        </div>
+        ${med.notes ? `<div class="dosage">${escapeHtml(med.notes)}</div>` : ""}
+        <div class="times">
+          ${(med.times || []).map(t => `<span class="time-chip">${formatTime12(t)}</span>`).join("")}
+        </div>
+      `;
+      card.querySelector(".edit-btn").addEventListener("click", () => openMedicineModal(med));
+      list.appendChild(card);
+    });
+  }
+
+  // ---------- modal ----------
+  const modal = $("#medicine-modal");
+  const form = $("#medicine-form");
+
+  function openMedicineModal(med) {
+    editingMedId = med ? med.id : null;
+    $("#modal-title").textContent = med ? "Edit Medicine" : "Add Medicine";
+    $("#med-name").value = med ? med.name : "";
+    $("#med-dosage").value = med ? med.dosage || "" : "";
+    $("#med-notes").value = med ? med.notes || "" : "";
+    $("#delete-med-btn").hidden = !med;
+
+    const timesContainer = $("#med-times");
+    timesContainer.innerHTML = "";
+    const times = med && med.times && med.times.length ? med.times : [""];
+    times.forEach(t => addTimeRow(t));
+
+    modal.hidden = false;
+  }
+
+  function closeMedicineModal() {
+    modal.hidden = true;
+    editingMedId = null;
+    form.reset();
+  }
+
+  function addTimeRow(value = "") {
+    const row = document.createElement("div");
+    row.className = "med-time-row";
+    row.innerHTML = `
+      <input type="time" value="${value}" required>
+      <button type="button" class="remove-time-btn" aria-label="Remove time">×</button>
+    `;
+    row.querySelector(".remove-time-btn").addEventListener("click", () => row.remove());
+    $("#med-times").appendChild(row);
+  }
+
+  $("#add-medicine-btn").addEventListener("click", () => openMedicineModal(null));
+  $("#cancel-modal-btn").addEventListener("click", closeMedicineModal);
+  $("#add-time-btn").addEventListener("click", () => addTimeRow());
+
+  $("#delete-med-btn").addEventListener("click", () => {
+    if (!editingMedId) return;
+    if (!confirm("Delete this medicine? Its history will be kept.")) return;
+    medicines = medicines.filter(m => m.id !== editingMedId);
+    saveMedicines(medicines);
+    closeMedicineModal();
+    renderMedicines();
+    renderToday();
+  });
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("#med-name").value.trim();
+    const dosage = $("#med-dosage").value.trim();
+    const notes = $("#med-notes").value.trim();
+    const times = $$("#med-times input[type=time]")
+      .map(i => i.value)
+      .filter(Boolean)
+      .sort();
+
+    if (!name || times.length === 0) {
+      alert("Please enter a name and at least one scheduled time.");
+      return;
+    }
+
+    if (editingMedId) {
+      const med = medicines.find(m => m.id === editingMedId);
+      Object.assign(med, { name, dosage, notes, times });
+    } else {
+      medicines.push({ id: uid(), name, dosage, notes, times });
+    }
+    saveMedicines(medicines);
+    closeMedicineModal();
+    renderMedicines();
+    renderToday();
+  });
+
+  // ---------- history tab ----------
+  function renderHistory() {
+    const container = $("#history-list");
+    container.innerHTML = "";
+    if (logs.length === 0) {
+      $("#history-empty").hidden = false;
+      return;
+    }
+    $("#history-empty").hidden = true;
+
+    const byDate = {};
+    logs.forEach(l => {
+      byDate[l.date] = byDate[l.date] || [];
+      byDate[l.date].push(l);
+    });
+
+    Object.keys(byDate).sort().reverse().forEach(date => {
+      const dayEntries = byDate[date].slice().sort((a, b) => a.time.localeCompare(b.time));
+      const dayDiv = document.createElement("div");
+      dayDiv.className = "history-day";
+      const dateLabel = new Date(date + "T00:00:00").toLocaleDateString(undefined, {
+        weekday: "short", month: "short", day: "numeric"
+      });
+      dayDiv.innerHTML = `<h4>${dateLabel}</h4>`;
+      dayEntries.forEach(l => {
+        const med = medicines.find(m => m.id === l.medId);
+        const entry = document.createElement("div");
+        entry.className = "history-entry";
+        entry.innerHTML = `
+          <span>${escapeHtml(med ? med.name : "Deleted medicine")}${med && med.dosage ? ` — ${escapeHtml(med.dosage)}` : ""}</span>
+          <span class="h-time">${formatTime12(toHHMM(l.takenAt))}</span>
+        `;
+        dayDiv.appendChild(entry);
+      });
+      container.appendChild(dayDiv);
+    });
+  }
+
+  // ---------- helpers ----------
+  function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const toast = $("#toast");
+    toast.textContent = msg;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 2000);
+  }
+
+  // ---------- notifications (best-effort, only while app is open) ----------
+  function maybeRequestNotificationPermission() {
+    if (!("Notification" in window)) return;
+    if (Notification.permission === "default") {
+      Notification.requestPermission();
+    }
+  }
+
+  const notifiedThisSession = new Set();
+  function checkDueNotifications() {
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    const dateStr = todayStr();
+    medicines.forEach(med => {
+      (med.times || []).forEach(time => {
+        const status = getDoseStatus(med.id, time, dateStr);
+        const key = `${dateStr}-${med.id}-${time}`;
+        if ((status === "due" || status === "overdue") && !notifiedThisSession.has(key)) {
+          notifiedThisSession.add(key);
+          new Notification("Time for medicine", {
+            body: `${med.name}${med.dosage ? " — " + med.dosage : ""} at ${formatTime12(time)}`,
+            tag: key
+          });
+        }
+      });
+    });
+  }
+
+  // ---------- init ----------
+  function refreshAll() {
+    renderToday();
+    if ($("#tab-medicines").classList.contains("active")) renderMedicines();
+    if ($("#tab-history").classList.contains("active")) renderHistory();
+    checkDueNotifications();
+  }
+
+  renderToday();
+  maybeRequestNotificationPermission();
+  setInterval(refreshAll, 60 * 1000);
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+})();
