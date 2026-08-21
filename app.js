@@ -94,6 +94,17 @@
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   }
 
+  function getDoseCountLast24h(medId) {
+    const cutoff = Date.now() - 24 * 3600000;
+    return logs.filter(l => l.medId === medId && new Date(l.takenAt).getTime() >= cutoff).length;
+  }
+
+  function doseCountLine(medId) {
+    const count = getDoseCountLast24h(medId);
+    if (count === 0) return "";
+    return `<div class="dose-count">${count} dose${count === 1 ? "" : "s"} in last 24h</div>`;
+  }
+
   // ---------- interval (PRN) dosing ----------
   function getLastDose(medId) {
     let last = null;
@@ -206,6 +217,7 @@
       <div class="dose-name">${escapeHtml(med.name)}</div>
       ${med.dosage ? `<div class="dose-dosage">${escapeHtml(med.dosage)}</div>` : ""}
       <div class="dose-status">${statusLine}</div>
+      ${doseCountLine(med.id)}
     `;
 
     const actions = document.createElement("div");

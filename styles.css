@@ -175,6 +175,13 @@ main {
   margin-top: 4px;
 }
 
+.dose-count {
+  font-size: 0.72rem;
+  color: var(--green-dark);
+  font-weight: 600;
+  margin-top: 3px;
+}
+
 .take-btn {
   border: none;
   border-radius: 50%;
@@ -509,6 +516,7 @@ main {
     --border: #2c3324;
   }
   .time-chip { color: #a8d6c1; }
+  .dose-count { color: #a8d6c1; }
   .edit-btn { background: var(--card); color: #a8d6c1; border-color: var(--border); }
   .medicine-card, .dose-card, .history-entry { box-shadow: none; }
   .dose-card.overdue .take-btn { background: #3a2323; }
