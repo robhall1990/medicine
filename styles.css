@@ -1,13 +1,16 @@
 :root {
-  --green: #3f6f5f;
-  --green-dark: #2c5347;
-  --bg: #f5f3ef;
+  --green: #0d9488;
+  --green-dark: #115e59;
+  --green-bright: #14b8a6;
+  --bg: #f8fafc;
   --card: #ffffff;
-  --text: #23291f;
-  --muted: #6b7368;
-  --red: #b23a3a;
-  --amber: #b5792a;
-  --border: #e2ded4;
+  --text: #0f172a;
+  --muted: #64748b;
+  --red: #dc2626;
+  --red-tint: #fee2e2;
+  --amber: #d97706;
+  --amber-tint: #fef3c7;
+  --border: #e2e8f0;
   --radius: 14px;
 }
 
@@ -28,7 +31,7 @@ body {
 }
 
 .app-header {
-  background: var(--green);
+  background: linear-gradient(135deg, var(--green-bright), var(--green));
   color: white;
   padding: env(safe-area-inset-top, 0) 20px 16px 20px;
   padding-top: calc(env(safe-area-inset-top, 0) + 16px);
@@ -208,12 +211,13 @@ main {
 }
 
 .dose-card.overdue .take-btn {
-  background: #f5e3e3;
+  background: var(--red-tint);
   color: var(--red);
 }
 
-.dose-card.ready .take-btn {
-  background: #fbe8cf;
+.dose-card.ready .take-btn,
+.dose-card.due .take-btn {
+  background: var(--amber-tint);
   color: var(--amber);
 }
 
@@ -518,17 +522,20 @@ main {
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #14170f;
-    --card: #1f2419;
-    --text: #eef0e8;
-    --muted: #9aa392;
-    --border: #2c3324;
+    --green-bright: #2dd4bf;
+    --bg: #0f172a;
+    --card: #1e293b;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --border: #334155;
+    --red: #f87171;
+    --red-tint: #450a0a;
+    --amber: #fbbf24;
+    --amber-tint: #451a03;
   }
-  .time-chip { color: #a8d6c1; }
-  .dose-count { color: #a8d6c1; }
-  .edit-btn { background: var(--card); color: #a8d6c1; border-color: var(--border); }
+  .time-chip { color: #5eead4; }
+  .dose-count { color: #5eead4; }
+  .edit-btn { background: var(--card); color: #5eead4; border-color: var(--border); }
   .medicine-card, .dose-card, .history-entry { box-shadow: none; }
-  .dose-card.overdue .take-btn { background: #3a2323; }
-  .dose-card.ready .take-btn { background: #3a2e18; }
   .schedule-type-btn { background: var(--card); }
 }
