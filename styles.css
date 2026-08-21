@@ -431,7 +431,8 @@ main {
   margin-top: 0;
 }
 
-#medicine-form label {
+#medicine-form label,
+#entry-form label {
   display: block;
   font-size: 0.85rem;
   font-weight: 600;
@@ -440,12 +441,24 @@ main {
 }
 
 #medicine-form input[type="text"],
-#medicine-form input[type="number"] {
+#medicine-form input[type="number"],
+#entry-form input[type="date"],
+#entry-form input[type="time"],
+#entry-form select {
   width: 100%;
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
   font-size: 1rem;
+  background: var(--card);
+  color: var(--text);
+}
+
+.modal-hint {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin: 6px 0 0;
+  line-height: 1.4;
 }
 
 .schedule-type-toggle {

@@ -453,6 +453,96 @@
     renderToday(true);
   });
 
+  // ---------- log a past dose (manual entry) ----------
+  const entryModal = $("#entry-modal");
+  const entryForm = $("#entry-form");
+
+  function updateEntryFieldsForMed() {
+    const med = medicines.find(m => m.id === $("#entry-med").value);
+    const isInterval = med && med.scheduleType === "interval";
+    $("#entry-interval-time-wrap").hidden = !isInterval;
+    $("#entry-fixed-slot-wrap").hidden = isInterval;
+    if (med && !isInterval) {
+      $("#entry-slot").innerHTML = (med.times || [])
+        .map(t => `<option value="${t}">${formatTime12(t)}</option>`)
+        .join("");
+    }
+  }
+
+  function openEntryModal() {
+    if (medicines.length === 0) {
+      alert("Add a medicine first, then you can log a past dose for it.");
+      return;
+    }
+    $("#entry-med").innerHTML = medicines
+      .map(m => `<option value="${m.id}">${escapeHtml(m.name)}${m.dosage ? " — " + escapeHtml(m.dosage) : ""}</option>`)
+      .join("");
+    const now = new Date();
+    $("#entry-date").value = todayStr(now);
+    $("#entry-time").value = toHHMM(now.toISOString());
+    updateEntryFieldsForMed();
+    entryModal.hidden = false;
+  }
+
+  function closeEntryModal() {
+    entryModal.hidden = true;
+    entryForm.reset();
+  }
+
+  $("#add-entry-btn").addEventListener("click", openEntryModal);
+  $("#cancel-entry-btn").addEventListener("click", closeEntryModal);
+  $("#entry-med").addEventListener("change", updateEntryFieldsForMed);
+
+  entryForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const med = medicines.find(m => m.id === $("#entry-med").value);
+    if (!med) return;
+
+    const date = $("#entry-date").value;
+    if (!date) {
+      alert("Please choose a date.");
+      return;
+    }
+
+    const isInterval = med.scheduleType === "interval";
+    const time = isInterval ? $("#entry-time").value : $("#entry-slot").value;
+    if (!time) {
+      alert(isInterval ? "Please choose a time." : "Please choose which scheduled time this was for.");
+      return;
+    }
+
+    const takenAt = new Date(`${date}T${time}`);
+    if (isNaN(takenAt.getTime())) {
+      alert("That date/time doesn't look valid.");
+      return;
+    }
+    if (takenAt.getTime() > Date.now() + 60000) {
+      alert("Can't log a dose in the future.");
+      return;
+    }
+
+    if (!isInterval) {
+      const existing = logs.find(l => l.medId === med.id && l.date === date && l.time === time);
+      if (existing) {
+        if (!confirm(`${med.name} is already logged for ${formatTime12(time)} on ${date}. Update the recorded time?`)) return;
+        existing.takenAt = takenAt.toISOString();
+        saveLogs(logs);
+        showToast(`Updated ${med.name}`);
+        closeEntryModal();
+        renderToday();
+        renderHistory(true);
+        return;
+      }
+    }
+
+    logs.push({ id: uid(), medId: med.id, date, time, takenAt: takenAt.toISOString() });
+    saveLogs(logs);
+    showToast(`Logged ${med.name} for ${formatTime12(time)}`);
+    closeEntryModal();
+    renderToday();
+    renderHistory(true);
+  });
+
   // ---------- history tab ----------
   function renderHistory(animate = false) {
     const container = $("#history-list");

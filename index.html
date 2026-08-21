@@ -36,8 +36,46 @@
   <section id="tab-history" class="tab-panel">
     <div id="history-list" class="history-list"></div>
     <p id="history-empty" class="empty-msg" hidden>No doses logged yet.</p>
+    <button id="add-entry-btn" class="primary-btn">+ Log a Past Dose</button>
   </section>
 </main>
+
+<!-- Log a Past Dose Modal -->
+<div id="entry-modal" class="modal" hidden>
+  <div class="modal-content">
+    <h2>Log a Past Dose</h2>
+    <p class="modal-hint">Forgot to log one at the time? Add it here with the actual time it was taken.</p>
+    <form id="entry-form">
+      <label>
+        Medicine
+        <select id="entry-med"></select>
+      </label>
+      <label>
+        Date
+        <input type="date" id="entry-date" required>
+      </label>
+
+      <div id="entry-interval-time-wrap">
+        <label>
+          Time taken
+          <input type="time" id="entry-time">
+        </label>
+      </div>
+
+      <div id="entry-fixed-slot-wrap" hidden>
+        <label>
+          Which scheduled time
+          <select id="entry-slot"></select>
+        </label>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="cancel-entry-btn" class="secondary-btn">Cancel</button>
+        <button type="submit" class="primary-btn">Log Dose</button>
+      </div>
+    </form>
+  </div>
+</div>
 
 <!-- Add/Edit Medicine Modal -->
 <div id="medicine-modal" class="modal" hidden>
