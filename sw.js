@@ -1,4 +1,4 @@
-const CACHE_NAME = "medtracker-v5";
+const CACHE_NAME = "medtracker-v6";
 const ASSETS = [
   "./",
   "./index.html",

@@ -99,10 +99,16 @@
     return logs.filter(l => l.medId === medId && new Date(l.takenAt).getTime() >= cutoff).length;
   }
 
-  function doseCountLine(medId) {
-    const count = getDoseCountLast24h(medId);
-    if (count === 0) return "";
-    return `<div class="dose-count">${count} dose${count === 1 ? "" : "s"} in last 24h</div>`;
+  function doseCountLine(med) {
+    const count = getDoseCountLast24h(med.id);
+    const max = med.maxDoses24h;
+    if (count === 0 && !max) return "";
+
+    const label = max
+      ? `${count} of max ${max} dose${max === 1 ? "" : "s"} in last 24h`
+      : `${count} dose${count === 1 ? "" : "s"} in last 24h`;
+    const cls = max && count >= max ? "dose-count danger" : max && count === max - 1 ? "dose-count warn" : "dose-count";
+    return `<div class="${cls}">${label}</div>`;
   }
 
   // ---------- interval (PRN) dosing ----------
@@ -217,7 +223,7 @@
       <div class="dose-name">${escapeHtml(med.name)}</div>
       ${med.dosage ? `<div class="dose-dosage">${escapeHtml(med.dosage)}</div>` : ""}
       <div class="dose-status">${statusLine}</div>
-      ${doseCountLine(med.id)}
+      ${doseCountLine(med)}
     `;
 
     const actions = document.createElement("div");
@@ -276,6 +282,12 @@
       const nextTime = formatTime12(toHHMM(new Date(state.nextDue).toISOString()));
       if (!confirm(`It's early — the next dose of ${med.name} isn't due until ${nextTime}. Log it anyway?`)) return;
     }
+    if (med.maxDoses24h) {
+      const upcomingCount = getDoseCountLast24h(med.id) + 1;
+      if (upcomingCount > med.maxDoses24h) {
+        if (!confirm(`This would be dose ${upcomingCount} of ${med.name} in the last 24 hours — you've set a maximum of ${med.maxDoses24h}. Log anyway?`)) return;
+      }
+    }
     const now = new Date();
     logs.push({ id: uid(), medId: med.id, date: todayStr(now), time: toHHMM(now.toISOString()), takenAt: now.toISOString() });
     saveLogs(logs);
@@ -326,7 +338,8 @@
         ${med.notes ? `<div class="dosage">${escapeHtml(med.notes)}</div>` : ""}
         <div class="times">
           ${med.scheduleType === "interval"
-            ? `<span class="time-chip">Every ${med.intervalHours}h</span>`
+            ? `<span class="time-chip">Every ${med.intervalHours}h</span>` +
+              (med.maxDoses24h ? `<span class="time-chip">Max ${med.maxDoses24h}/24h</span>` : "")
             : (med.times || []).map(t => `<span class="time-chip">${formatTime12(t)}</span>`).join("")}
         </div>
       `;
@@ -362,6 +375,7 @@
 
     setScheduleType(med ? (med.scheduleType || "fixed") : "interval");
     $("#med-interval-hours").value = med && med.intervalHours ? med.intervalHours : "";
+    $("#med-max-doses").value = med && med.maxDoses24h ? med.maxDoses24h : "";
 
     const timesContainer = $("#med-times");
     timesContainer.innerHTML = "";
@@ -410,6 +424,7 @@
 
     let times = [];
     let intervalHours = null;
+    let maxDoses24h = null;
 
     if (currentScheduleType === "fixed") {
       times = $$("#med-times input[type=time]").map(i => i.value).filter(Boolean).sort();
@@ -423,9 +438,10 @@
         alert("Please enter a name and the number of hours between doses.");
         return;
       }
+      maxDoses24h = parseInt($("#med-max-doses").value, 10) || null;
     }
 
-    const fields = { name, dosage, notes, scheduleType: currentScheduleType, times, intervalHours };
+    const fields = { name, dosage, notes, scheduleType: currentScheduleType, times, intervalHours, maxDoses24h };
     if (editingMedId) {
       const med = medicines.find(m => m.id === editingMedId);
       Object.assign(med, fields);
