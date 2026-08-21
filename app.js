@@ -141,21 +141,20 @@
       weekday: "long", month: "long", day: "numeric"
     });
 
+    // Order stays fixed (by medicine, in the order they were added) so cards don't
+    // reshuffle as doses are logged and countdowns change — only each medicine's own
+    // multiple fixed times are ordered chronologically relative to each other.
     const entries = [];
     medicines.forEach(med => {
       if (med.scheduleType === "interval") {
         const state = getIntervalState(med);
-        entries.push({ type: "interval", med, state, sortKey: state.last ? state.nextDue : 0 });
+        entries.push({ type: "interval", med, state });
       } else {
-        (med.times || []).forEach(time => {
-          const [h, m] = time.split(":").map(Number);
-          const scheduled = new Date();
-          scheduled.setHours(h, m, 0, 0);
-          entries.push({ type: "fixed", med, time, sortKey: scheduled.getTime() });
+        (med.times || []).slice().sort().forEach(time => {
+          entries.push({ type: "fixed", med, time });
         });
       }
     });
-    entries.sort((a, b) => a.sortKey - b.sortKey);
 
     const list = $("#today-list");
     list.innerHTML = "";
