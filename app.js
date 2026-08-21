@@ -583,6 +583,56 @@
     });
   }
 
+  // ---------- backup / restore ----------
+  $("#export-btn").addEventListener("click", () => {
+    const data = { medicines, logs, exportedAt: new Date().toISOString() };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `medicine-tracker-backup-${todayStr()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast("Backup saved");
+  });
+
+  $("#import-btn").addEventListener("click", () => $("#import-file-input").click());
+
+  $("#import-file-input").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      let data;
+      try {
+        data = JSON.parse(reader.result);
+      } catch {
+        alert("That file doesn't look like a valid backup.");
+        return;
+      }
+      if (!Array.isArray(data.medicines) || !Array.isArray(data.logs)) {
+        alert("That file doesn't look like a valid backup.");
+        return;
+      }
+      const when = data.exportedAt ? new Date(data.exportedAt).toLocaleString() : "the file";
+      if (!confirm(`Replace all current medicines and history with the backup from ${when}? This can't be undone.`)) return;
+
+      medicines = data.medicines;
+      logs = data.logs;
+      saveMedicines(medicines);
+      saveLogs(logs);
+      renderMedicines(true);
+      renderToday(true);
+      renderHistory(true);
+      showToast("Backup restored");
+    };
+    reader.readAsText(file);
+  });
+
   // ---------- helpers ----------
   function escapeHtml(str) {
     const div = document.createElement("div");
@@ -651,6 +701,21 @@
   setInterval(refreshAll, 30 * 1000);
 
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.serviceWorker.register("sw.js").then((reg) => {
+      // Chrome throttles automatic update checks to roughly once a day; force one
+      // now and periodically while the app is open so new versions arrive quickly.
+      reg.update();
+      setInterval(() => reg.update(), 60 * 60 * 1000);
+    }).catch(() => {});
+
+    let reloadedForUpdate = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (reloadedForUpdate) return;
+      // Don't yank the page out from under her mid-entry; the new version will
+      // still be there next time a modal isn't open.
+      if (!modal.hidden || !entryModal.hidden) return;
+      reloadedForUpdate = true;
+      window.location.reload();
+    });
   }
 })();

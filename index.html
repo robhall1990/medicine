@@ -37,6 +37,16 @@
     <div id="history-list" class="history-list"></div>
     <p id="history-empty" class="empty-msg" hidden>No doses logged yet.</p>
     <button id="add-entry-btn" class="primary-btn">+ Log a Past Dose</button>
+
+    <div class="backup-section">
+      <h4>Backup</h4>
+      <p class="modal-hint">Save a copy of all medicines and history to a file, or restore from one.</p>
+      <div class="backup-actions">
+        <button id="export-btn" class="secondary-btn">Export Backup</button>
+        <button id="import-btn" class="secondary-btn">Import Backup</button>
+      </div>
+      <input type="file" id="import-file-input" accept="application/json" hidden>
+    </div>
   </section>
 </main>
 

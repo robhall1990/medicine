@@ -35,7 +35,14 @@ home screen and works fully offline. All data stays on the phone
   time, and red ("Overdue") 30 minutes after.
 - **History** tab: a log of every dose actually taken (both types),
   grouped by day, so you can look back and confirm nothing was missed or
-  doubled up.
+  doubled up. A **"+ Log a Past Dose"** button here backfills anything
+  that wasn't logged at the time — pick the medicine, the date, and the
+  actual time (or scheduled slot, for fixed-time medicines).
+- **Backup**, at the bottom of the History tab: **Export Backup** saves
+  every medicine and dose as a single file; **Import Backup** restores
+  from one (this replaces current data, with a confirmation first). Worth
+  doing occasionally, and definitely before troubleshooting the app on her
+  phone — see "Updating an installed copy" below.
 
 ## Reminders
 
@@ -47,9 +54,30 @@ apps to wake themselves up in the background). For surgery recovery, the
 simplest reliable reminder is still a phone alarm at each dose time; the
 app is there to log and double-check what's actually been taken.
 
+## Updating an installed copy
+
+The app auto-checks for new versions and refreshes itself in the
+background when one is open, so most updates should just show up next
+time it's reopened. If one doesn't:
+
+- **Do not uninstall the home-screen icon to "fix" it.** On Android,
+  installing a PWA via "Add to Home screen" creates a WebAPK with its
+  own isolated storage, separate from the regular browser — uninstalling
+  it works like uninstalling any Android app and can wipe that storage,
+  including all logged doses.
+- Instead, fully close the app (swipe it away from recent apps, not just
+  switch away) and reopen it.
+- Still stale? In Android **Settings → Apps →** the installed app →
+  **Storage** → **Clear cache** (not "Clear storage" or "Clear data" —
+  those wipe everything). Clearing cache only forces it to re-download
+  the app files; her logged doses live in a different storage bucket
+  that this doesn't touch.
+- Whatever the case, exporting a backup first (History tab) costs
+  nothing and means there's a copy no matter what.
+
 ## Notes
 
 - No accounts, no cloud, no internet required after the first load —
   everything is stored locally on the phone.
-- To move data to a new phone, there's no export/import built in (kept
-  intentionally simple); if that's needed later it's a small addition.
+- To move data to a new phone: export a backup on the old one, install
+  the app on the new one, then import the backup there.
