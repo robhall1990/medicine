@@ -81,3 +81,9 @@ time it's reopened. If one doesn't:
   everything is stored locally on the phone.
 - To move data to a new phone: export a backup on the old one, install
   the app on the new one, then import the backup there.
+
+## Publishing to Google Play
+
+See [PUBLISHING.md](PUBLISHING.md) for what's needed to list this on the
+Play Store — most of what can be prepared ahead of time (privacy policy,
+store screenshots, manifest) is already done.

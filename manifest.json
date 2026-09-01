@@ -1,17 +1,25 @@
 {
+  "id": "/",
   "name": "Medicine Tracker",
   "short_name": "Medicine",
-  "description": "Track scheduled painkiller doses throughout the day.",
+  "description": "Log every dose of medicine you take and know exactly when the next one is due. Supports both \"every X hours\" as-needed painkillers and fixed daily times, with a rolling 24-hour dose count, optional daily maximums, and a full history — all stored privately on your device.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f8fafc",
   "theme_color": "#0d9488",
   "orientation": "portrait",
+  "lang": "en",
+  "categories": ["health", "medical", "lifestyle"],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
     { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "screenshots/today.png", "sizes": "1179x2556", "type": "image/png", "form_factor": "narrow", "label": "See what's due, overdue, or ready at a glance" },
+    { "src": "screenshots/medicines.png", "sizes": "1179x2556", "type": "image/png", "form_factor": "narrow", "label": "Set up each medicine's schedule and daily limits" },
+    { "src": "screenshots/history.png", "sizes": "1179x2556", "type": "image/png", "form_factor": "narrow", "label": "Full dose history, with backup built in" }
   ]
 }
